@@ -411,7 +411,7 @@ public class MainActivity extends Activity {
             boolean pk = picked.contains(it.pkg);
             c.setBackground(box(pk ? 0xFF3A1F24 : CARD, pk ? 0xFFFF6B6B : LINE, 18));
         } else {
-            c.setBackground(box(sel ? 0xFF282C39 : CARD, sel ? TEXT : (it.played ? LINE : TODO), 18));
+            c.setBackground(box(sel ? 0xFF282C39 : CARD, sel ? TEXT : (it.played ? DONE : TODO), 18));
         }
 
         LinearLayout iconRow = new LinearLayout(this);
@@ -695,7 +695,7 @@ public class MainActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(10), dp(10), dp(10), dp(10));
-        c.setBackground(box(CARD, editMode && picked.contains(it.pkg) ? 0xFFFF6B6B : it.pkg.equals(selected) ? TEXT : LINE, 12));
+        c.setBackground(box(CARD, editMode && picked.contains(it.pkg) ? 0xFFFF6B6B : it.pkg.equals(selected) ? TEXT : it.played ? DONE : LINE, 12));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(this);
