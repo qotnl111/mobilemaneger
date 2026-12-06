@@ -93,6 +93,10 @@ public class MainActivity extends Activity {
     int generation = 0;
 
     LinearLayout strip;
+    HorizontalScrollView cardScroll;
+    LinearLayout compactList;
+    TextView viewBtn, filterBtn, sortBtn;
+    ProgressBar dailyProgress;
     LinearLayout detail;
     boolean editMode = false;
     final Set<String> picked = new HashSet<String>();
@@ -261,6 +265,27 @@ public class MainActivity extends Activity {
         summary = text("", 14, SUB, false);
         summary.setPadding(0, dp(4), 0, 0);
         head.addView(summary);
+        dailyProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        dailyProgress.setProgressTintList(ColorStateList.valueOf(DONE));
+        dailyProgress.setProgressBackgroundTintList(ColorStateList.valueOf(LINE));
+        head.addView(dailyProgress, new LinearLayout.LayoutParams(-1, dp(6)));
+        LinearLayout controls = new LinearLayout(this);
+        viewBtn = button("보기", CARD, TEXT);
+        filterBtn = button("전체", CARD, TEXT);
+        sortBtn = button("기본순", CARD, TEXT);
+        controls.addView(viewBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+        controls.addView(filterBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+        controls.addView(sortBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(controls);
+        viewBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { chooseUi("viewMode", "보기 방식", new String[]{"가로 카드", "목록", "2열 그리드"}); }
+        });
+        filterBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { chooseUi("statusFilter", "완료 상태", new String[]{"전체", "미완료", "완료"}); }
+        });
+        sortBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { chooseUi("uiSort", "정렬", new String[]{"기본순", "충전 임박순", "연속 플레이순"}); }
+        });
         root.addView(head);
 
         // permission box
@@ -291,6 +316,7 @@ public class MainActivity extends Activity {
 
         // slide bar
         HorizontalScrollView scroll = new HorizontalScrollView(this);
+        cardScroll = scroll;
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
         scroll.setPadding(dp(20), dp(12), dp(8), dp(12));
@@ -328,7 +354,14 @@ public class MainActivity extends Activity {
         detail = new LinearLayout(this);
         detail.setOrientation(LinearLayout.VERTICAL);
         detail.setPadding(dp(20), dp(4), dp(20), dp(16));
-        ds.addView(detail, new ViewGroup.LayoutParams(
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        compactList = new LinearLayout(this);
+        compactList.setOrientation(LinearLayout.VERTICAL);
+        compactList.setPadding(dp(20), dp(4), dp(20), dp(8));
+        body.addView(compactList);
+        body.addView(detail);
+        ds.addView(body, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(ds, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -423,7 +456,7 @@ public class MainActivity extends Activity {
             c.addView(text(when, 11, full ? TODO : SUB, false));
         }
 
-        if (it.upd > 0) {
+        if (it.upd > 0 && daysUntil(it.upd) >= 0) {
             long du = daysUntil(it.upd);
             TextView ut = text(updText(it.upd, it.updTime, it.updDur), 11, du >= 0 && du <= 1 ? TODO : SUB, du >= 0 && du <= 1);
             ut.setPadding(0, dp(6), 0, 0);
@@ -486,25 +519,7 @@ public class MainActivity extends Activity {
         mark.setPadding(dp(8), dp(9), dp(8), dp(9));
         mark.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                String mk = "m:" + it.dayKey + ":" + it.pkg;
-                String xk = "x:" + it.dayKey + ":" + it.pkg;
-                boolean auto = it.days[0] >= minMs();
-                SharedPreferences.Editor e = prefs.edit();
-                if (it.played) {
-                    // back to not done; forget today's "stamina spent" assumption
-                    e.remove(mk).remove("aa:" + it.pkg);
-                    if (it.manual) e.remove("at:" + it.pkg).remove("av:" + it.pkg);
-                    if (auto) e.putLong(xk, it.days[0]);   // done again after another full threshold of play
-                } else {
-                    e.remove(xk);
-                    if (!auto) {
-                        e.putBoolean(mk, true)
-                                .putLong("at:" + it.pkg, System.currentTimeMillis())
-                                .putInt("av:" + it.pkg, 0);
-                    }
-                }
-                e.apply();
-                refresh();
+                toggleCompletion(it);
             }
         });
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
@@ -550,12 +565,31 @@ public class MainActivity extends Activity {
     void render(List<Item> all) {
         lastItems = all;
         boolean favOnly = prefs.getBoolean("favOnly", false);
-        List<Item> items = all;
+        List<Item> items = new ArrayList<Item>(all);
         if (favOnly) {
             items = new ArrayList<Item>();
             for (int i = 0; i < all.size(); i++) {
                 if (all.get(i).fav) items.add(all.get(i));
             }
+        }
+        int mode = prefs.getInt("viewMode", 0);
+        int filter = editMode ? 0 : prefs.getInt("statusFilter", 0);
+        final int sort = prefs.getInt("uiSort", 0);
+        viewBtn.setText(new String[]{"가로 카드","목록","2열 그리드"}[mode]);
+        filterBtn.setText(new String[]{"전체","미완료","완료"}[filter]);
+        sortBtn.setText(new String[]{"기본순","충전 임박순","연속 플레이순"}[sort]);
+        for (int i = items.size()-1; i >= 0; i--) {
+            if ((filter == 1 && items.get(i).played) || (filter == 2 && !items.get(i).played)) items.remove(i);
+        }
+        if (sort != 0) {
+            final long now = System.currentTimeMillis();
+            Collections.sort(items, new Comparator<Item>() {
+                public int compare(Item a, Item b) {
+                    if (a.played != b.played) return a.played ? 1 : -1;
+                    if (sort == 2) return Integer.compare(b.streak, a.streak);
+                    return Long.compare(untilFull(a, now), untilFull(b, now));
+                }
+            });
         }
         favBtn.setText(favOnly ? "★" : "☆");
         favBtn.setTextColor(favOnly ? 0xFF1A1300 : SUB);
@@ -588,31 +622,120 @@ public class MainActivity extends Activity {
             removeBtn.setTextColor(0xFF2A0508);
         }
         strip.removeAllViews();
+        compactList.removeAllViews();
+        cardScroll.setVisibility(mode == 0 ? View.VISIBLE : View.GONE);
+        compactList.setVisibility(mode == 0 ? View.GONE : View.VISIBLE);
         int done = 0;
+        for (Item it : all) if (it.played) done++;
+        dailyProgress.setMax(Math.max(1, all.size()));
+        dailyProgress.setProgress(done);
+        summary.setText("오늘 " + done + " / " + all.size() + " 완료 · " + (all.isEmpty() ? 0 : done * 100 / all.size()) + "% · 자동 " + minMin() + "분");
+        if (items.isEmpty()) {
+            TextView empty = text("표시할 게임이 없어요", 14, SUB, false);
+            empty.setPadding(dp(12), dp(16), dp(12), dp(16));
+            (mode == 0 ? strip : compactList).addView(empty);
+        }
+        LinearLayout gridRow = null;
         for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).played) done++;
+            if (mode == 0) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(158), -2);
+                lp.setMargins(0, 0, dp(12), 0);
+                strip.addView(card(items.get(i)), lp);
+            } else if (mode == 1) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                lp.bottomMargin = dp(8);
+                compactList.addView(compactCard(items.get(i)), lp);
+            } else {
+                if (i % 2 == 0) {
+                    gridRow = new LinearLayout(this);
+                    compactList.addView(gridRow);
+                }
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                lp.setMargins(dp(3), 0, dp(3), dp(8));
+                gridRow.addView(compactCard(items.get(i)), lp);
+                if (i == items.size()-1 && i % 2 == 0) gridRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+            }
         }
-        if (items.isEmpty() && favOnly && !all.isEmpty()) {
-            summary.setText("즐겨찾기한 게임이 없어요");
-            TextView empty = text("카드 오른쪽 위의 ☆를 눌러\n즐겨찾기에 추가하세요", 14, SUB, false);
-            empty.setBackground(box(CARD, LINE, 18));
-            empty.setPadding(dp(20), dp(28), dp(20), dp(28));
-            strip.addView(empty);
-        } else if (items.isEmpty()) {
-            summary.setText("추가된 게임이 없어요");
-            TextView empty = text("아래 '+ 게임 추가'로\n관리할 게임을 골라 주세요", 14, SUB, false);
-            empty.setBackground(box(CARD, LINE, 18));
-            empty.setPadding(dp(20), dp(28), dp(20), dp(28));
-            strip.addView(empty);
-        } else {
-            summary.setText((favOnly ? "★ 즐겨찾기 " : "오늘 ") + done + " / " + items.size() + " 완료 · " + minMin() + "분 이상 켜면 자동 완료");
+    }
+
+    void chooseUi(final String key, String title, final String[] options) {
+        new AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(options, prefs.getInt(key, 0), new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    prefs.edit().putInt(key, which).apply();
+                    d.dismiss();
+                    render(lastItems);
+                }
+            }).setNegativeButton("취소", null).show();
+    }
+
+    void toggleCompletion(Item it) {
+                String mk = "m:" + it.dayKey + ":" + it.pkg;
+                String xk = "x:" + it.dayKey + ":" + it.pkg;
+                boolean auto = it.days[0] >= minMs();
+                SharedPreferences.Editor e = prefs.edit();
+                if (it.played) {
+                    // back to not done; forget today's "stamina spent" assumption
+                    e.remove(mk).remove("aa:" + it.pkg);
+                    if (it.manual) e.remove("at:" + it.pkg).remove("av:" + it.pkg);
+                    if (auto) e.putLong(xk, it.days[0]);   // done again after another full threshold of play
+                } else {
+                    e.remove(xk);
+                    if (!auto) {
+                        e.putBoolean(mk, true)
+                                .putLong("at:" + it.pkg, System.currentTimeMillis())
+                                .putInt("av:" + it.pkg, 0);
+                    }
+                }
+                e.apply();
+                refresh();
+    }
+
+    View compactCard(final Item it) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(10), dp(10), dp(10), dp(10));
+        c.setBackground(box(CARD, editMode && picked.contains(it.pkg) ? 0xFFFF6B6B : it.pkg.equals(selected) ? TEXT : LINE, 12));
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(it.icon);
+        top.addView(icon, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        TextView name = text(it.label, 14, TEXT, true);
+        name.setPadding(dp(8),0,0,0);
+        top.addView(name, new LinearLayout.LayoutParams(0,-2,1f));
+        if (!editMode) top.addView(starView(it,20), new LinearLayout.LayoutParams(dp(36),dp(40)));
+        c.addView(top);
+        c.addView(text((it.played ? "✓ 완료" : "미완료") + " · " + fmt(it.days[0]), 12, it.played ? DONE : TODO, true));
+        int v = stamNow(it);
+        if (it.cap > 0) {
+            c.addView(text("⚡ " + (v < 0 ? "?" : String.valueOf(v)) + " / " + it.cap + (v >= it.cap ? " · 가득" : v < 0 ? "" : " · " + fmt(untilFull(it,System.currentTimeMillis()))), 12, v >= it.cap ? TODO : SUB, false));
+            if (v >= 0) {
+                ProgressBar p = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                p.setMax(it.cap); p.setProgress(v);
+                p.setProgressTintList(ColorStateList.valueOf(TODO));
+                c.addView(p,new LinearLayout.LayoutParams(-1,dp(5)));
+            }
         }
-        for (int i = 0; i < items.size(); i++) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    dp(158), ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, dp(12), 0);
-            strip.addView(card(items.get(i)), lp);
+        if (!editMode) {
+            TextView run = button("▶ 실행", TODO, 0xFF1A1300);
+            run.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { launch(it); } });
+            c.addView(run);
+            TextView mark = button(it.played ? "미완료 처리" : "완료 처리", LINE, it.played ? SUB : DONE);
+            mark.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { toggleCompletion(it); }
+            });
+            c.addView(mark);
         }
+        c.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (editMode) { if (!picked.remove(it.pkg)) picked.add(it.pkg); }
+                else { selected = it.pkg; prefs.edit().putString("sel",it.pkg).apply(); }
+                render(lastItems);
+                if (!editMode) detail.requestRectangleOnScreen(new android.graphics.Rect(0,0,detail.getWidth(),dp(100)));
+            }
+        });
+        return c;
     }
 
     // ---------- detail panel ----------
