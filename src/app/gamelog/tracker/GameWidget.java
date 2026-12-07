@@ -124,13 +124,13 @@ public class GameWidget extends AppWidgetProvider {
                 String sub;
                 boolean full = false;
                 if (it.cap > 0) {
-                    int sv = MainActivity.stamNow(it);
+                    int sv = StaminaCalc.stamNow(it);
                     full = sv >= it.cap;
                     if (sv < 0) sub = "⚡ ? / " + it.cap;
                     else if (full) sub = "⚡ 가득 " + it.cap + " / " + it.cap;
-                    else sub = "⚡ " + sv + " / " + it.cap + " · " + MainActivity.fmt(MainActivity.fullAt(it) - now) + " 뒤 가득";
+                    else sub = "⚡ " + sv + " / " + it.cap + " · " + Fmt.fmt(StaminaCalc.fullAt(it) - now) + " 뒤 가득";
                 } else {
-                    sub = "오늘 " + MainActivity.fmt(it.days[0]);
+                    sub = "오늘 " + Fmt.fmt(it.days[0]);
                 }
                 row.setTextViewText(R.id.w_sub, sub);
                 row.setTextColor(R.id.w_sub, full ? TODO : SUB);
@@ -250,10 +250,10 @@ public class GameWidget extends AppWidgetProvider {
                 if (a.played != b.played) return a.played ? 1 : -1;
                 if (a.fav != b.fav) return a.fav ? -1 : 1;
                 if (sortMode == 1) {
-                    long ta = MainActivity.untilFull(a, sortNow), tb = MainActivity.untilFull(b, sortNow);
+                    long ta = StaminaCalc.untilFull(a, sortNow), tb = StaminaCalc.untilFull(b, sortNow);
                     if (ta != tb) return ta < tb ? -1 : 1;
                 } else {
-                    double fa = MainActivity.fill(a), fb = MainActivity.fill(b);
+                    double fa = StaminaCalc.fill(a), fb = StaminaCalc.fill(b);
                     if (fa != fb) return fa > fb ? -1 : 1;
                 }
                 return a.label.compareToIgnoreCase(b.label);

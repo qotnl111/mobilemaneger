@@ -267,7 +267,7 @@ public class StaminaReceiver extends BroadcastReceiver {
             it.daily = p.getInt("sd:" + pkg, -1);
             it.aTime = r[1];
             it.aVal = 0;
-            long w = MainActivity.fullAt(it);
+            long w = StaminaCalc.fullAt(it);
             if (w != Long.MAX_VALUE && w > now) {
                 schedule(c, pkg, label, w, r[1]);
                 return;

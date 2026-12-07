@@ -438,7 +438,7 @@ public class MainActivity extends Activity {
         c.addView(pill, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        String badge = streakText(it);
+        String badge = Fmt.streakText(it);
         if (badge != null) {
             TextView bt = text(badge, 11, it.missed >= 2 ? 0xFFFF6B6B : DONE, true);
             bt.setPadding(0, dp(6), 0, 0);
@@ -446,19 +446,19 @@ public class MainActivity extends Activity {
         }
 
         if (it.cap > 0) {
-            int sv = stamNow(it);
+            int sv = StaminaCalc.stamNow(it);
             boolean full = sv >= it.cap;
             TextView s1 = text("⚡ " + (sv < 0 ? "?" : String.valueOf(sv)) + " / " + it.cap, 13,
                     full ? TODO : TEXT, true);
             s1.setPadding(0, dp(8), 0, 0);
             c.addView(s1);
-            String when = sv < 0 ? "기록 대기 중" : (full ? "가득 찼어요" : fmt(fullAt(it) - System.currentTimeMillis()) + " 뒤 가득");
+            String when = sv < 0 ? "기록 대기 중" : (full ? "가득 찼어요" : Fmt.fmt(StaminaCalc.fullAt(it) - System.currentTimeMillis()) + " 뒤 가득");
             c.addView(text(when, 11, full ? TODO : SUB, false));
         }
 
-        if (it.upd > 0 && daysUntil(it.upd) >= 0) {
-            long du = daysUntil(it.upd);
-            TextView ut = text(updText(it.upd, it.updTime, it.updDur), 11, du >= 0 && du <= 1 ? TODO : SUB, du >= 0 && du <= 1);
+        if (it.upd > 0 && DateUtil.daysUntil(it.upd) >= 0) {
+            long du = DateUtil.daysUntil(it.upd);
+            TextView ut = text(Fmt.updText(it.upd, it.updTime, it.updDur), 11, du >= 0 && du <= 1 ? TODO : SUB, du >= 0 && du <= 1);
             ut.setPadding(0, dp(6), 0, 0);
             c.addView(ut);
         }
@@ -466,7 +466,7 @@ public class MainActivity extends Activity {
         TextView lab = text("오늘", 11, SUB, false);
         lab.setPadding(0, dp(12), 0, 0);
         c.addView(lab);
-        c.addView(text(fmt(it.days[0]), 22, TEXT, true));
+        c.addView(text(Fmt.fmt(it.days[0]), 22, TEXT, true));
 
         ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax((int) (minMs() / 1000L));
@@ -494,10 +494,10 @@ public class MainActivity extends Activity {
         }
         c.addView(dots);
 
-        TextView w = text("7일  " + fmt(it.week), 12, SUB, false);
+        TextView w = text("7일  " + Fmt.fmt(it.week), 12, SUB, false);
         w.setPadding(0, dp(8), 0, 0);
         c.addView(w);
-        c.addView(text("누적  " + fmt(it.total), 12, SUB, false));
+        c.addView(text("누적  " + Fmt.fmt(it.total), 12, SUB, false));
 
         TextView run = button("▶ 실행", TODO, 0xFF1A1300);
         run.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -587,7 +587,7 @@ public class MainActivity extends Activity {
                 public int compare(Item a, Item b) {
                     if (a.played != b.played) return a.played ? 1 : -1;
                     if (sort == 2) return Integer.compare(b.streak, a.streak);
-                    return Long.compare(untilFull(a, now), untilFull(b, now));
+                    return Long.compare(StaminaCalc.untilFull(a, now), StaminaCalc.untilFull(b, now));
                 }
             });
         }
@@ -706,10 +706,10 @@ public class MainActivity extends Activity {
         top.addView(name, new LinearLayout.LayoutParams(0,-2,1f));
         if (!editMode) top.addView(starView(it,20), new LinearLayout.LayoutParams(dp(36),dp(40)));
         c.addView(top);
-        c.addView(text((it.played ? "✓ 완료" : "미완료") + " · " + fmt(it.days[0]), 12, it.played ? DONE : TODO, true));
-        int v = stamNow(it);
+        c.addView(text((it.played ? "✓ 완료" : "미완료") + " · " + Fmt.fmt(it.days[0]), 12, it.played ? DONE : TODO, true));
+        int v = StaminaCalc.stamNow(it);
         if (it.cap > 0) {
-            c.addView(text("⚡ " + (v < 0 ? "?" : String.valueOf(v)) + " / " + it.cap + (v >= it.cap ? " · 가득" : v < 0 ? "" : " · " + fmt(untilFull(it,System.currentTimeMillis()))), 12, v >= it.cap ? TODO : SUB, false));
+            c.addView(text("⚡ " + (v < 0 ? "?" : String.valueOf(v)) + " / " + it.cap + (v >= it.cap ? " · 가득" : v < 0 ? "" : " · " + Fmt.fmt(StaminaCalc.untilFull(it,System.currentTimeMillis()))), 12, v >= it.cap ? TODO : SUB, false));
             if (v >= 0) {
                 ProgressBar p = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
                 p.setMax(it.cap); p.setProgress(v);
@@ -761,21 +761,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    static String enc(String q) {
-        try {
-            return URLEncoder.encode(q, "UTF-8");
-        } catch (Exception e) {
-            return q;
-        }
-    }
-
-    static String shortFmt(long ms) {
-        long min = ms / 60000L;
-        if (min < 1) return ms > 0 ? "1분↓" : "";
-        if (min < 60) return min + "분";
-        return (min / 60L) + "시간";
-    }
-
     String dayName(int back, int hour) {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(dayStart(back, null, hour));
@@ -820,8 +805,8 @@ public class MainActivity extends Activity {
         top.addView(run);
         detail.addView(top);
 
-        String sbadge = streakText(it);
-        TextView st = text("오늘 " + fmt(it.days[0]) + (it.pc > 0 ? " (PC " + fmt(it.pc) + ")" : "") + " · 7일 " + fmt(it.week) + " · 누적 " + fmt(it.total)
+        String sbadge = Fmt.streakText(it);
+        TextView st = text("오늘 " + Fmt.fmt(it.days[0]) + (it.pc > 0 ? " (PC " + Fmt.fmt(it.pc) + ")" : "") + " · 7일 " + Fmt.fmt(it.week) + " · 누적 " + Fmt.fmt(it.total)
                 + (sbadge != null ? "\n" + sbadge : ""), 13, SUB, false);
         st.setLineSpacing(dp(3), 1f);
         st.setPadding(0, dp(6), 0, dp(12));
@@ -838,7 +823,7 @@ public class MainActivity extends Activity {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setGravity(Gravity.CENTER_HORIZONTAL);
-            TextView val = text(shortFmt(it.days[i]), 10, SUB, false);
+            TextView val = text(Fmt.shortFmt(it.days[i]), 10, SUB, false);
             val.setGravity(Gravity.CENTER);
             col.addView(val);
             LinearLayout holder = new LinearLayout(this);
@@ -859,7 +844,7 @@ public class MainActivity extends Activity {
         detail.addView(chart);
 
         TextView dayBtn = button("이 게임의 하루 시작: "
-                + (it.ownHour >= 0 ? hourName(it.ownHour) : "기본 (" + hourName(resetHour()) + ")"),
+                + (it.ownHour >= 0 ? Fmt.hourName(it.ownHour) : "기본 (" + Fmt.hourName(resetHour()) + ")"),
                 CARD, it.ownHour >= 0 ? TODO : SUB);
         dayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         dayBtn.setOnClickListener(new View.OnClickListener() {
@@ -884,17 +869,17 @@ public class MainActivity extends Activity {
             });
             detail.addView(setup);
         } else {
-            int sv = stamNow(it);
+            int sv = StaminaCalc.stamNow(it);
             String msg;
             if (sv < 0) {
                 msg = "아직 기준 기록이 없어요.\n플레이를 완료하거나 현재 값을 입력하면 계산을 시작해요.";
             } else if (sv >= it.cap) {
                 msg = "가득 찼어요  " + it.cap + " / " + it.cap;
             } else {
-                long fa = fullAt(it);
+                long fa = StaminaCalc.fullAt(it);
                 msg = "현재 약 " + sv + " / " + it.cap + "\n"
                         + new SimpleDateFormat("M월 d일 a h:mm", Locale.KOREA).format(new Date(fa))
-                        + "에 가득 (" + fmt(fa - System.currentTimeMillis()) + " 뒤)";
+                        + "에 가득 (" + Fmt.fmt(fa - System.currentTimeMillis()) + " 뒤)";
             }
             TextView sb = text(msg, 14, sv >= it.cap ? TODO : TEXT, false);
             sb.setLineSpacing(dp(4), 1f);
@@ -924,11 +909,11 @@ public class MainActivity extends Activity {
         uh.setPadding(0, dp(10), 0, dp(8));
         detail.addView(uh);
         if (it.upd > 0) {
-            long du = daysUntil(it.upd);
+            long du = DateUtil.daysUntil(it.upd);
             String um = new SimpleDateFormat(it.updTime ? "M월 d일 (E) a h:mm" : "M월 d일 (E)", Locale.KOREA)
                     .format(new Date(it.upd))
-                    + endText(it)
-                    + " · " + updText(it.upd, it.updTime, it.updDur).replace("업데이트 ", "");
+                    + Fmt.endText(it)
+                    + " · " + Fmt.updText(it.upd, it.updTime, it.updDur).replace("업데이트 ", "");
             if (it.updCycle > 0) um += "\n" + it.updCycle + "일마다 반복";
             TextView ub = text(um, 14, du >= 0 && du <= 1 ? TODO : TEXT, false);
             ub.setLineSpacing(dp(4), 1f);
@@ -970,13 +955,13 @@ public class MainActivity extends Activity {
         TextView site = button("공식 사이트 찾기", CARD, TEXT);
         site.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openUrl("https://www.google.com/search?q=" + enc(it.label + " 공식 사이트"));
+                openUrl("https://www.google.com/search?q=" + Fmt.enc(it.label + " 공식 사이트"));
             }
         });
         TextView tube = button("유튜브 영상", CARD, TEXT);
         tube.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openUrl("https://www.youtube.com/results?search_query=" + enc(it.label));
+                openUrl("https://www.youtube.com/results?search_query=" + Fmt.enc(it.label));
             }
         });
         final String mine = prefs.getString("u:" + it.pkg, null);
@@ -1007,52 +992,6 @@ public class MainActivity extends Activity {
         newsBox.setOrientation(LinearLayout.VERTICAL);
         detail.addView(newsBox);
         loadNews(it, newsBox);
-    }
-
-    /** First daily refill moment after the anchor, or 0 when the game has none. */
-    static long nextDaily(Item it) {
-        if (it.daily < 0) return 0L;
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(it.aTime);
-        c.set(Calendar.HOUR_OF_DAY, it.daily);
-        c.set(Calendar.MINUTE, 0);
-        c.set(Calendar.SECOND, 0);
-        c.set(Calendar.MILLISECOND, 0);
-        if (c.getTimeInMillis() <= it.aTime) c.add(Calendar.DAY_OF_YEAR, 1);
-        return c.getTimeInMillis();
-    }
-
-    static int stamNow(Item it) {
-        if (it.cap <= 0 || it.aTime <= 0 || (it.regen <= 0 && it.daily < 0)) return -1;
-        long now = System.currentTimeMillis();
-        long nd = nextDaily(it);
-        if (nd > 0 && now >= nd) return it.cap;
-        long v = it.aVal;
-        if (it.regen > 0) v += Math.max(0L, (long) ((now - it.aTime) / (it.regen * 60000.0)));
-        return (int) Math.max(0L, Math.min((long) it.cap, v));
-    }
-
-    static long fullAt(Item it) {
-        long best = Long.MAX_VALUE;
-        if (it.regen > 0) {
-            best = it.aTime + (long) (Math.max(0, it.cap - it.aVal) * it.regen * 60000.0);
-        }
-        long nd = nextDaily(it);
-        if (nd > 0) best = Math.min(best, nd);
-        return best;
-    }
-
-    /** Time left until stamina is full; games without stamina data sort last. */
-    static long untilFull(Item it, long now) {
-        int v = stamNow(it);
-        if (v < 0) return Long.MAX_VALUE;
-        if (v >= it.cap) return 0L;
-        return Math.max(0L, fullAt(it) - now);
-    }
-
-    static double fill(Item it) {
-        int v = stamNow(it);
-        return v < 0 ? -1.0 : (double) v / (double) it.cap;
     }
 
     EditText numberField(String hint, String value, boolean decimal) {
@@ -1152,48 +1091,6 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    static long todayMidnight() {
-        Calendar c = Calendar.getInstance();
-        c.set(Calendar.HOUR_OF_DAY, 0);
-        c.set(Calendar.MINUTE, 0);
-        c.set(Calendar.SECOND, 0);
-        c.set(Calendar.MILLISECOND, 0);
-        return c.getTimeInMillis();
-    }
-
-    static long daysUntil(long when) {
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(when);
-        c.set(Calendar.HOUR_OF_DAY, 0);
-        c.set(Calendar.MINUTE, 0);
-        c.set(Calendar.SECOND, 0);
-        c.set(Calendar.MILLISECOND, 0);
-        return Math.round((c.getTimeInMillis() - todayMidnight()) / (double) DAY_MS);
-    }
-
-    static String endText(Item it) {
-        if (!it.updTime || it.updDur <= 0) return "";
-        long end = it.upd + it.updDur;
-        boolean sameDay = daysUntil(end) == daysUntil(it.upd);
-        return " ~ " + (sameDay ? "" : "다음날 ")
-                + new SimpleDateFormat("a h:mm", Locale.KOREA).format(new Date(end));
-    }
-
-    static String updText(long upd, boolean hasTime, long dur) {
-        long du = daysUntil(upd);
-        long now = System.currentTimeMillis();
-        if (hasTime) {
-            if (dur > 0 && now >= upd && now < upd + dur) {
-                return "업데이트 중 · " + fmt(upd + dur - now) + " 뒤 끝";
-            }
-            if (now < upd && upd - now < DAY_MS) return "업데이트 " + fmt(upd - now) + " 뒤";
-            if (now >= upd && du == 0) return "업데이트 오늘 완료";
-        }
-        if (du == 0) return "업데이트 오늘!";
-        if (du > 0) return "업데이트 D-" + du;
-        return "업데이트 " + (-du) + "일 지남";
-    }
-
     void pickUpdateDate(final Item it) {
         final Calendar c = Calendar.getInstance();
         if (it.upd > 0) c.setTimeInMillis(it.upd);
@@ -1290,23 +1187,10 @@ public class MainActivity extends Activity {
         return Boolean.TRUE.equals(mark);
     }
 
-    static String streakText(Item it) {
-        if (it.missed >= 2) return it.missed + "일째 안 함";
-        if (it.streak >= 2) return it.streak + "일 연속";
-        return null;
-    }
-
-    static String hourName(int h) {
-        if (h == 0) return "0시 (자정)";
-        if (h < 12) return "오전 " + h + "시";
-        if (h == 12) return "낮 12시";
-        return "오후 " + (h - 12) + "시";
-    }
-
     void showGameDayDialog(final Item it) {
         CharSequence[] names = new CharSequence[25];
-        names[0] = "기본 설정 따름 (" + hourName(resetHour()) + ")";
-        for (int h = 0; h < 24; h++) names[h + 1] = hourName(h);
+        names[0] = "기본 설정 따름 (" + Fmt.hourName(resetHour()) + ")";
+        for (int h = 0; h < 24; h++) names[h + 1] = Fmt.hourName(h);
         new AlertDialog.Builder(this)
                 .setTitle(it.label + " 하루 시작")
                 .setSingleChoiceItems(names, it.ownHour >= 0 ? it.ownHour + 1 : 0,
@@ -1383,7 +1267,7 @@ public class MainActivity extends Activity {
 
     /** Headlines from the Google News search feed: {title, link, source, date}. */
     List<String[]> fetchNews(String label) throws Exception {
-        HttpURLConnection c = open("https://news.google.com/rss/search?q=" + enc(label)
+        HttpURLConnection c = open("https://news.google.com/rss/search?q=" + Fmt.enc(label)
                 + "&hl=ko&gl=KR&ceid=KR:ko");
         List<String[]> list = new ArrayList<String[]>();
         InputStream in = c.getInputStream();
@@ -1476,7 +1360,7 @@ public class MainActivity extends Activity {
         TextView more = button("뉴스 더 보기", CARD, SUB);
         more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openUrl("https://news.google.com/search?q=" + enc(it.label) + "&hl=ko&gl=KR&ceid=KR:ko");
+                openUrl("https://news.google.com/search?q=" + Fmt.enc(it.label) + "&hl=ko&gl=KR&ceid=KR:ko");
             }
         });
         newsBox.addView(more);
@@ -1903,10 +1787,10 @@ public class MainActivity extends Activity {
             it.updCycle = prefs.getInt("uc:" + p, 0);
             it.updTime = prefs.getBoolean("ut:" + p, false);
             it.updDur = it.updTime ? prefs.getLong("ul:" + p, 0L) : 0L;
-            if (it.upd > 0 && it.updCycle > 0 && it.upd < todayMidnight()) {
+            if (it.upd > 0 && it.updCycle > 0 && it.upd < DateUtil.todayMidnight()) {
                 Calendar uc = Calendar.getInstance();
                 uc.setTimeInMillis(it.upd);
-                long tm = todayMidnight();
+                long tm = DateUtil.todayMidnight();
                 int guard = 0;
                 while (uc.getTimeInMillis() < tm && guard++ < 5000) uc.add(Calendar.DAY_OF_YEAR, it.updCycle);
                 it.upd = uc.getTimeInMillis();
@@ -1946,10 +1830,10 @@ public class MainActivity extends Activity {
                 if (a.played != b.played) return a.played ? 1 : -1;   // not played first
                 if (a.fav != b.fav) return a.fav ? -1 : 1;            // starred first
                 if (sortMode == 1) {
-                    long ta = untilFull(a, sortNow), tb = untilFull(b, sortNow);
+                    long ta = StaminaCalc.untilFull(a, sortNow), tb = StaminaCalc.untilFull(b, sortNow);
                     if (ta != tb) return ta < tb ? -1 : 1;            // soonest full first
                 } else {
-                    double fa = fill(a), fb = fill(b);
+                    double fa = StaminaCalc.fill(a), fb = StaminaCalc.fill(b);
                     if (fa != fb) return fa > fb ? -1 : 1;            // fuller stamina first
                 }
                 return a.label.compareToIgnoreCase(b.label);
@@ -1958,26 +1842,10 @@ public class MainActivity extends Activity {
         return list;
     }
 
-    static String fmt(long ms) {
-        long sec = ms / 1000L;
-        if (sec < 60) return sec + "초";
-        long min = sec / 60L;
-        if (min < 60) return min + "분";
-        return (min / 60L) + "시간 " + (min % 60L) + "분";
-    }
-
     // ---------- sync with the home server (PC and phone share play records) ----------
 
     boolean syncOn() {
         return prefs.getString("syncUrl", "").trim().length() > 0 && prefs.getString("syncKey", "").trim().length() > 0;
-    }
-
-    static String normName(String s) {
-        return s.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
-    }
-
-    static String dashDay(String k) {
-        return k.substring(0, 4) + "-" + k.substring(4, 6) + "-" + k.substring(6, 8);
     }
 
     String syncCall(String method, String url, String key, String body) throws IOException {
@@ -2030,7 +1898,7 @@ public class MainActivity extends Activity {
                         } catch (Exception e) {
                             continue;
                         }
-                        nameOf.put(p, normName(label));
+                        nameOf.put(p, Fmt.normName(label));
                         int h = prefs.getInt("rh:" + p, -1);
                         if (h < 0 || h > 23) h = resetHour();
                         for (int d = 0; d < 2; d++) {
@@ -2041,7 +1909,7 @@ public class MainActivity extends Activity {
                             long ms = (o instanceof Long) ? ((Long) o).longValue() : 0L;
                             if (ms <= 0) continue;
                             JSONObject e = new JSONObject();
-                            e.put("day", dashDay(k[0]));
+                            e.put("day", Fmt.dashDay(k[0]));
                             e.put("game", label);
                             e.put("ms", ms);
                             e.put("reset", h);
@@ -2058,7 +1926,7 @@ public class MainActivity extends Activity {
                     Set<String> days = new HashSet<String>(todayKey.values());
                     SharedPreferences.Editor ed = prefs.edit();
                     for (String dk : days) {
-                        JSONObject r = new JSONObject(syncCall("GET", base + "/api/day?day=" + dashDay(dk), key, null));
+                        JSONObject r = new JSONObject(syncCall("GET", base + "/api/day?day=" + Fmt.dashDay(dk), key, null));
                         JSONObject games = r.optJSONObject("games");
                         if (games == null) continue;
                         for (Map.Entry<String, String> te : todayKey.entrySet()) {
@@ -2312,14 +2180,6 @@ public class MainActivity extends Activity {
         tabs[0].performClick();
     }
 
-    static String mdOf(String key) {
-        try {
-            return Integer.parseInt(key.substring(4, 6)) + "/" + Integer.parseInt(key.substring(6, 8));
-        } catch (Exception e) {
-            return key;
-        }
-    }
-
     TextView sectionTitle(String s) {
         TextView t = text(s, 15, TEXT, true);
         t.setPadding(0, dp(20), 0, dp(8));
@@ -2473,9 +2333,9 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams t2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         t2.setMargins(0, 0, dp(8), 0);
         LinearLayout.LayoutParams t3 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        tiles.addView(tile("총 플레이 (" + n + "일)", fmt(total)), t1);
-        tiles.addView(tile("하루 평균", fmt(total / n)), t2);
-        tiles.addView(tile("최다 " + mdOf(keys[best]), fmt(perDay[best])), t3);
+        tiles.addView(tile("총 플레이 (" + n + "일)", Fmt.fmt(total)), t1);
+        tiles.addView(tile("하루 평균", Fmt.fmt(total / n)), t2);
+        tiles.addView(tile("최다 " + Fmt.mdOf(keys[best]), Fmt.fmt(perDay[best])), t3);
         body.addView(tiles);
 
         // daily totals, at most the last 30 days
@@ -2487,21 +2347,21 @@ public class MainActivity extends Activity {
         dayBox.setPadding(dp(10), dp(12), dp(10), dp(12));
         long dmax = 0;
         for (int i = n - cn; i < n; i++) dmax = Math.max(dmax, perDay[i]);
-        dayBox.addView(text("최대 " + fmt(dmax) + " · 막대를 누르면 그날 시간", 11, SUB, false));
+        dayBox.addView(text("최대 " + Fmt.fmt(dmax) + " · 막대를 누르면 그날 시간", 11, SUB, false));
         LinearLayout dayRow = new LinearLayout(this);
         dayRow.setOrientation(LinearLayout.HORIZONTAL);
         String week = "일월화수목금토";
         for (int i = n - cn; i < n; i++) {
             String bottom = cn <= 7 ? (i == n - 1 ? "오늘" : String.valueOf(week.charAt(dow[i] - 1))) : null;
             dayRow.addView(barColumn(perDay[i], dmax, 84, null, bottom,
-                    mdOf(keys[i]) + " (" + week.charAt(dow[i] - 1) + ") · " + fmt(perDay[i])),
+                    Fmt.mdOf(keys[i]) + " (" + week.charAt(dow[i] - 1) + ") · " + Fmt.fmt(perDay[i])),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         dayBox.addView(dayRow);
         if (cn > 7) {
             LinearLayout ends = new LinearLayout(this);
             ends.setOrientation(LinearLayout.HORIZONTAL);
-            ends.addView(text(mdOf(keys[n - cn]), 10, SUB, false),
+            ends.addView(text(Fmt.mdOf(keys[n - cn]), 10, SUB, false),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             ends.addView(text("오늘", 10, SUB, false));
             dayBox.addView(ends);
@@ -2530,9 +2390,9 @@ public class MainActivity extends Activity {
             int[] order = {2, 3, 4, 5, 6, 7, 1};
             for (int j = 0; j < 7; j++) {
                 int d = order[j];
-                wRow.addView(barColumn(wavg[d], wmax, 64, shortFmt(wavg[d]),
+                wRow.addView(barColumn(wavg[d], wmax, 64, Fmt.shortFmt(wavg[d]),
                         String.valueOf(week.charAt(d - 1)),
-                        week.charAt(d - 1) + "요일 평균 · " + fmt(wavg[d])),
+                        week.charAt(d - 1) + "요일 평균 · " + Fmt.fmt(wavg[d])),
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
             body.addView(wRow);
@@ -2577,7 +2437,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             nlp.setMargins(dp(10), 0, dp(8), 0);
             line.addView(nm, nlp);
-            line.addView(text(fmt(v) + " · " + Math.round(100.0 * v / total) + "%", 13, TEXT, false));
+            line.addView(text(Fmt.fmt(v) + " · " + Math.round(100.0 * v / total) + "%", 13, TEXT, false));
             rowV.addView(line);
 
             LinearLayout track = new LinearLayout(this);
@@ -2630,8 +2490,8 @@ public class MainActivity extends Activity {
             Item it = items.get(i);
             if (on && it.cap > 0) {
                 any = true;
-                int sv = stamNow(it);
-                long fa = sv >= 0 && sv < it.cap ? fullAt(it) : Long.MAX_VALUE;
+                int sv = StaminaCalc.stamNow(it);
+                long fa = sv >= 0 && sv < it.cap ? StaminaCalc.fullAt(it) : Long.MAX_VALUE;
                 if (fa != Long.MAX_VALUE && fa > System.currentTimeMillis()) {
                     StaminaReceiver.schedule(this, it.pkg, it.label, fa, it.aTime);
                     continue;
@@ -2646,8 +2506,8 @@ public class MainActivity extends Activity {
             long st = 0, en = 0;
             if (uon && it.upd > 0 && it.updTime) {
                 any = true;
-                st = nextOccurrence(it.upd, it.updCycle, nowU);
-                if (it.updDur > 0) en = nextOccurrence(it.upd + it.updDur, it.updCycle, nowU);
+                st = DateUtil.nextOccurrence(it.upd, it.updCycle, nowU);
+                if (it.updDur > 0) en = DateUtil.nextOccurrence(it.upd + it.updDur, it.updCycle, nowU);
             }
             if (st > nowU) StaminaReceiver.scheduleUpd(this, it.pkg, it.label, "s", st);
             else StaminaReceiver.cancelUpd(this, it.pkg, "s");
@@ -2658,16 +2518,6 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("askedNotif", true).apply();
             askNotifyPermission();
         }
-    }
-
-    /** The given moment, or its next repeat after now when the update repeats. */
-    static long nextOccurrence(long t, int cycleDays, long now) {
-        if (t > now || cycleDays <= 0) return t;
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(t);
-        int guard = 0;
-        while (c.getTimeInMillis() <= now && guard++ < 5000) c.add(Calendar.DAY_OF_YEAR, cycleDays);
-        return c.getTimeInMillis();
     }
 
     void toggleUpdNotif() {
